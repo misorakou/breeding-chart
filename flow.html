@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>テリワン配合チャート自動作成ジェネレーター</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .header-sticky-area {
+            position: sticky;
+            top: 0;
+            background: #f0f0f0;
+            z-index: 10;
+            padding: 10px 0;
+            margin: -20px -20px 0 -20px;
+            padding-left: 20px;
+            padding-right: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        h2 { margin: 0; font-size: 18px; }
+
+        details.usage-guide {
+            background: #ffffff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            font-size: 13px;
+            color: #333;
+        }
+        details.usage-guide summary {
+            font-weight: bold;
+            cursor: pointer;
+            color: #007bff;
+            user-select: none;
+            font-size: 14px;
+        }
+        details.usage-guide summary:hover {
+            color: #0056b3;
+        }
+        details.usage-guide .usage-content {
+            margin-top: 15px;
+            line-height: 1.7;
+            color: #444;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .usage-step {
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 10px 14px;
+            border-radius: 0 6px 6px 0;
+        }
+        .usage-step.warning {
+            border-left-color: #ffc107;
+            background: #fffdf5;
+        }
+        .usage-step-title {
+            font-weight: bold;
+            color: #222;
+            margin-bottom: 4px;
+        }
+        .usage-subtext {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+            padding-left: 10px;
+            border-left: 2px solid #ccc;
+        }
+        .usage-content code {
+            background: #eee;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        .main-layout {
+            display: flex;
+            gap: 20px;
+            flex-grow: 1;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .editor-pane {
+            width: 340px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .editor-pane label {
+            font-weight: bold;
+            font-size: 12px;
+            color: #555;
+        }
+
+        .editor-pane textarea {
+            width: 100%;
+            height: 340px;
+            font-family: monospace;
+            font-size: 13px;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            resize: vertical;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        button {
+            padding: 8px 14px;
+            font-size: 13px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            flex-grow: 1;
+        }
+        button:hover { background: #0056b3; }
+
+        .workspace-container {
+            position: relative;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            flex-grow: 1;
+            overflow: auto;
+            min-height: 550px;
+            display: flex;
+            justify-content: flex-start;
+            align-items: flex-start;
+        }
+
+        .workspace {
+            position: relative;
+            padding: 60px 60px 60px 60px;
+            display: flex;
+            gap: 45px;
+            min-width: max-content;
+            min-height: 500px;
+            box-sizing: border-box;
+            align-items: center;
+            margin: auto 0;
+        }
+
+        .headers-bar {
+            position: absolute;
+            top: 20px;
+            left: 60px;
+            display: flex;
+            gap: 45px;
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        .column-header {
+            font-weight: bold;
+            font-size: 12px;
+            color: #666;
+            width: 160px;
+            text-align: center;
+        }
+
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+            min-width: 160px;
+            align-items: center;
+            z-index: 2;
+            justify-content: center;
+        }
+
+        .box-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff;
+            border: 2px solid #ff6b6b;
+            padding: 10px 18px;
+            border-radius: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+            width: 150px;
+            height: 44px;
+            white-space: nowrap;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            cursor: grab;
+            user-select: none;
+            position: relative;
+            transition: background-color 0.1s, color 0.1s;
+        }
+
+        .box-wrapper:active {
+            cursor: grabbing;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .box-wrapper.result {
+            border-color: #ff6b6b;
+            background: #fff;
+        }
+
+        .box-wrapper.selected {
+            background: #007bff;
+            color: #fff;
+            border-color: #0056b3;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.3);
+        }
+
+        svg.connections {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        path.line {
+            fill: none;
+            stroke: #444;
+            stroke-width: 2;
+        }
+
+        .preview-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-top: 15px;
+            display: none;
+        }
+        .preview-container h3 { margin-top: 0; color: #333; font-size: 14px; }
+        .preview-container img { max-width: 100%; border: 1px solid #ccc; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <div class="header-sticky-area">
+        <h2>テリワン配合チャート自動作成ジェネレーター</h2>
+        <button onclick="resetCustomPositions()" style="background: #6c757d; flex-grow: 0;">位置リセット</button>
+        <button onclick="generateChartImage()" style="background: #6f42c1; flex-grow: 0;">チャート画像を作成する</button>
+    </div>
+
+<details class="usage-guide">
+        <summary>▼ 使い方・仕様を表示する</summary>
+        <div class="usage-content">
+            <div class="usage-step">
+                <div class="usage-step-title">1. 基本的な入力形式</div>
+                左側の配合レシピ入力欄に <code>子=血統×相手</code> の形式で入力し、「チャートを更新」をクリックします。行を増やすとチャートも自動で拡張されます。</br>入力する順番は適当でも問題ありませんが、綺麗に作りたいなら最終目標を上から順番に入力することを推奨します。
+            </div>
+
+            <div class="usage-step">
+                <div class="usage-step-title">2. 親の自動生成について</div>
+                フローチャート内で再びモンスターが必要になると、対応する親のチャートが自動で手前に生成されます。
+                <div class="usage-subtext">
+                    <strong>例：</strong>「アンドレアル=ドラゴン系×ガップリン」の配合パターンを1行入れると、アンドレアルが親として用いられる他の配合パターンの手前に自動で「アンドレアル=ドラゴン系×ガップリン」のフローが生成されます。
+                </div>
+            </div>
+
+            <div class="usage-step">
+                <div class="usage-step-title">3. 親の自動生成について・その2</div>
+                親の自動生成について、別の配合パターンを下の行に入力すると、生成されるフローチャート全体の上から順に以下の例のように別パターンで生成されます。
+                <div class="usage-subtext">
+                    <strong>例：</strong>「アンドレアル=ドラゴン系×ガップリン」→「アンドレアル=スカイドラゴン×ゴーレム」の配合パターンを順に入れると、フローチャート全体の上から2番目のアンドレアルの親が後者の配合パターンとなります。</br>上から1番目・3番目以降は前者の配合パターンとなります。</br>1番目の配合パターンを複数行入れることで、別配合パターンを上から3番目・4番目とどんどんずらしていけます。チャートが膨大だとどこに適用されるかを判断するのは難しいことをご注意願います。
+                </div>
+                </div>
+            </div>
+
+            <div class="usage-step warning">
+                <div class="usage-step-title">4. 注意点：同系統配合について</div>
+                親と子が全く同じ名前になる配合（例：スライム=スライム×ホイミスライム）はチャートが正しく生成できません。名前を「スライム子」「スライム+1」など微変更して回避してください。
+            </div>
+
+            <div class="usage-step">
+                <div class="usage-step-title">5. チャートの手動微調整と複数選択</div>
+                枠をクリックして選択（青色）している間は、ドラッグしての上下移動による微調整が可能です。別の列には移動できません。
+                <ul style="margin: 4px 0 0 20px; padding: 0;">
+                    <li><b>枠のドラッグ＆スナップ：</b> 単独で動かすと、線の水平角度や上下の一定間隔に自動スナップします。</li>
+                    <li><b>Ctrl / Cmd + クリック：</b> 個別に複数の枠を追加・解除できます。同じ列同士の枠しか選択できません。</li>
+                    <li><b>Shift + クリック：</b> 最後にクリックした枠から、クリックした枠までの間にある枠を<strong>一括範囲選択</strong>できます。</li>
+                </ul>
+            </div>
+
+            <div class="usage-step">
+                <div class="usage-step-title">6. 画像の保存</div>
+                「チャート画像を作成する」ボタンを押すと最下部に画像が出力されます。右クリックや長押しで保存してください。
+            </div>
+        </div>
+    </details>
+
+    <div class="main-layout">
+        <div class="editor-pane">
+            <label for="recipe-input">配合レシピ入力 (形式:子=血統×相手)</label>
+            <textarea id="recipe-input" placeholder="例:
+ゾーマ = りゅうおう×シドー
+りゅうおう = まおうのつかい×アンドレアル
+シドー = ジャミラス×ローズバトラー">ゾーマ = りゅうおう×シドー
+りゅうおう = まおうのつかい×アンドレアル
+シドー = ジャミラス×ローズバトラー</textarea>
+            <div class="btn-group">
+                <button onclick="updateChart()">チャートを更新</button>
+            </div>
+        </div>
+
+        <div class="workspace-container" id="workspace-container">
+            <div class="workspace" id="workspace">
+                <div class="headers-bar" id="headers-bar"></div>
+                <svg class="connections" id="svg-layer"></svg>
+            </div>
+        </div>
+    </div>
+
+    <div class="preview-container" id="preview-container">
+        <h3>出力されたチャート画像</h3>
+        <div id="image-output-area"></div>
+    </div>
+
+<!-- 以下の1行下から後半部分のコードを貼り付ける -->
+<script>
+        let customPositions = {};
+        let baseNodeOffsets = {};
+        let columnsMapGlobal = {};
+        let selectedNodeIds = new Set();
+        let lastClickedNodeId = null;
+        let globalNodesMapRef = {};
+
+        function resetCustomPositions() {
+            customPositions = {};
+            baseNodeOffsets = {};
+            selectedNodeIds.clear();
+            lastClickedNodeId = null;
+            updateChart();
+        }
+
+        function updateChart() {
+            const text = document.getElementById('recipe-input').value;
+            const lines = text.split('\n');
+            
+            const rawRecipes = [];
+            lines.forEach(line => {
+                const cleanLine = line.trim();
+                if (!cleanLine || cleanLine.startsWith('#')) return;
+
+                const parts = cleanLine.split('=').map(s => s.trim());
+                if (parts.length !== 2) return;
+
+                const target = parts[0];
+                const parents = parts[1].split('×').map(p => p.trim()).filter(p => p);
+
+                if (target && parents.length > 0) {
+                    rawRecipes.push({ target, parents });
+                }
+            });
+
+            if (rawRecipes.length === 0) {
+                document.getElementById('workspace').innerHTML = '<div class="headers-bar" id="headers-bar"></div><svg class="connections" id="svg-layer"></svg><p style="padding:20px; color:#999;">有効なレシピがありません</p>';
+                return;
+            }
+
+            const allNames = new Set();
+            rawRecipes.forEach(r => {
+                allNames.add(r.target);
+                r.parents.forEach(p => allNames.add(p));
+            });
+
+            const nameDepths = {};
+            function getNameDepth(name) {
+                if (nameDepths[name] !== undefined) return nameDepths[name];
+                const matchingRecipes = rawRecipes.filter(item => item.target === name);
+                if (matchingRecipes.length === 0) return nameDepths[name] = 0;
+
+                let maxChildDepth = 0;
+                matchingRecipes.forEach(r => {
+                    let maxP = 0;
+                    r.parents.forEach(p => {
+                        const pd = getNameDepth(p);
+                        if (pd >= maxP) maxP = pd + 1;
+                    });
+                    if (maxP > maxChildDepth) maxChildDepth = maxP;
+                });
+                return nameDepths[name] = maxChildDepth;
+            }
+            allNames.forEach(n => getNameDepth(n));
+
+            const parentNameSet = new Set();
+            rawRecipes.forEach(r => r.parents.forEach(p => parentNameSet.add(p)));
+            
+            const rootNames = [];
+            rawRecipes.forEach(r => {
+                if (!parentNameSet.has(r.target)) {
+                    if (!rootNames.includes(r.target)) rootNames.push(r.target);
+                }
+            });
+            if (rootNames.length === 0 && rawRecipes.length > 0) {
+                rootNames.push(rawRecipes[rawRecipes.length - 1].target);
+            }
+
+            let idCounter = 0;
+            const nodesMap = {}; 
+            globalNodesMapRef = nodesMap;
+            const recipePool = [...rawRecipes];
+
+            function takeRecipe(targetName) {
+                const index = recipePool.findIndex(r => r.target === targetName);
+                if (index !== -1) {
+                    return recipePool.splice(index, 1)[0];
+                }
+                const fallback = rawRecipes.find(r => r.target === targetName);
+                return fallback ? { ...fallback } : null;
+            }
+
+            function buildInstanceTree(monsterName, currentDepth) {
+                const nodeId = 'node-' + (++idCounter);
+                const node = {
+                    id: nodeId,
+                    name: monsterName,
+                    depth: currentDepth,
+                    parents: []
+                };
+                nodesMap[nodeId] = node;
+
+                const recipe = takeRecipe(monsterName);
+                if (recipe && recipe.parents) {
+                    recipe.parents.forEach(parentName => {
+                        const parentNode = buildInstanceTree(parentName, currentDepth - 1);
+                        node.parents.push(parentNode);
+                    });
+                }
+                return node;
+            }
+
+            const rootNodes = [];
+            rootNames.forEach(rName => {
+                while (recipePool.some(r => r.target === rName)) {
+                    const rootDepth = nameDepths[rName] || 0;
+                    const node = buildInstanceTree(rName, rootDepth);
+                    rootNodes.push(node);
+                }
+            });
+
+            while (recipePool.length > 0) {
+                const r = recipePool.shift();
+                const rootDepth = nameDepths[r.target] || 0;
+                const node = {
+                    id: 'node-' + (++idCounter),
+                    name: r.target,
+                    depth: rootDepth,
+                    parents: r.parents.map(pName => buildInstanceTree(pName, rootDepth - 1))
+                };
+                nodesMap[node.id] = node;
+                rootNodes.push(node);
+            }
+
+            const columnsMap = {};
+            Object.values(nodesMap).forEach(node => {
+                if (!columnsMap[node.depth]) columnsMap[node.depth] = [];
+                columnsMap[node.depth].push(node);
+            });
+            columnsMapGlobal = columnsMap;
+
+            const validNodeIds = new Set(Object.keys(nodesMap));
+            for (let id of selectedNodeIds) {
+                if (!validNodeIds.has(id)) selectedNodeIds.delete(id);
+            }
+            if (lastClickedNodeId && !validNodeIds.has(lastClickedNodeId)) {
+                lastClickedNodeId = null;
+            }
+
+            const maxDepth = Math.max(...Object.values(nameDepths), 0);
+
+            const workspace = document.getElementById('workspace');
+            
+            const oldCols = workspace.querySelectorAll('.column');
+            oldCols.forEach(c => c.remove());
+
+            const headersBar = document.getElementById('headers-bar');
+            headersBar.innerHTML = '';
+
+            for (let d = 0; d <= maxDepth; d++) {
+                const header = document.createElement('div');
+                header.className = 'column-header';
+                header.innerText = `列 ${d + 1}`;
+                headersBar.appendChild(header);
+
+                const colDiv = document.createElement('div');
+                colDiv.className = 'column';
+                colDiv.id = 'col-' + d;
+
+                const nodesInCol = columnsMap[d] || [];
+                nodesInCol.forEach(node => {
+                    const box = document.createElement('div');
+                    box.className = 'box-wrapper';
+                    
+                    const isResult = rootNames.includes(node.name) && node.parents.length > 0;
+                    if (isResult) box.classList.add('result');
+                    if (selectedNodeIds.has(node.id)) box.classList.add('selected');
+                    
+                    box.id = node.id;
+                    box.innerText = node.name;
+
+                    if (customPositions[node.id] !== undefined) {
+                        box.style.transform = `translateY(${customPositions[node.id]}px)`;
+                    }
+
+                    colDiv.appendChild(box);
+                });
+
+                workspace.appendChild(colDiv);
+            }
+
+            requestAnimationFrame(() => {
+                const workspaceRect = workspace.getBoundingClientRect();
+                Object.values(nodesMap).forEach(node => {
+                    const elem = document.getElementById(node.id);
+                    if (elem) {
+                        const rect = elem.getBoundingClientRect();
+                        const currentY = rect.top - workspaceRect.top + (rect.height / 2);
+                        const currentOffset = customPositions[node.id] || 0;
+                        baseNodeOffsets[node.id] = currentY - currentOffset;
+                    }
+                });
+                drawBracketLines(nodesMap);
+            });
+
+            Object.values(nodesMap).forEach(node => {
+                const elem = document.getElementById(node.id);
+                if (elem) initDraggableBox(elem, node, nodesMap);
+            });
+
+            const container = document.getElementById('workspace-container');
+            container.scrollLeft = 0;
+        }
+
+        function initDraggableBox(box, node, nodesMap) {
+            let isDragging = false;
+            let startY = 0;
+            let initialTranslateYs = {};
+
+            box.addEventListener('mousedown', (e) => {
+                if (e.shiftKey) {
+                    e.stopPropagation();
+                    if (lastClickedNodeId && nodesMap[lastClickedNodeId]) {
+                        const anchorNode = nodesMap[lastClickedNodeId];
+                        if (anchorNode.depth === node.depth) {
+                            const colNodes = columnsMapGlobal[node.depth] || [];
+                            const sortedColNodes = [...colNodes].sort((a, b) => {
+                                const posA = (baseNodeOffsets[a.id] || 0) + (customPositions[a.id] || 0);
+                                const posB = (baseNodeOffsets[b.id] || 0) + (customPositions[b.id] || 0);
+                                return posA - posB;
+                            });
+
+                            const anchorIdx = sortedColNodes.findIndex(n => n.id === anchorNode.id);
+                            const currentIdx = sortedColNodes.findIndex(n => n.id === node.id);
+
+                            if (anchorIdx !== -1 && currentIdx !== -1) {
+                                const startIdx = Math.min(anchorIdx, currentIdx);
+                                const endIdx = Math.max(anchorIdx, currentIdx);
+
+                                for (let i = startIdx; i <= endIdx; i++) {
+                                    const targetNode = sortedColNodes[i];
+                                    selectedNodeIds.add(targetNode.id);
+                                    const el = document.getElementById(targetNode.id);
+                                    if (el) el.classList.add('selected');
+                                }
+                            }
+                        } else {
+                            selectedNodeIds.clear();
+                            selectedNodeIds.add(node.id);
+                            document.querySelectorAll('.box-wrapper').forEach(el => el.classList.remove('selected'));
+                            box.classList.add('selected');
+                            lastClickedNodeId = node.id;
+                        }
+                    } else {
+                        selectedNodeIds.clear();
+                        selectedNodeIds.add(node.id);
+                        document.querySelectorAll('.box-wrapper').forEach(el => el.classList.remove('selected'));
+                        box.classList.add('selected');
+                        lastClickedNodeId = node.id;
+                    }
+                    return;
+                }
+
+                if (e.ctrlKey || e.metaKey) {
+                    e.stopPropagation();
+                    if (selectedNodeIds.size > 0) {
+                        const firstSelectedId = Array.from(selectedNodeIds)[0];
+                        const firstSelectedNode = nodesMap[firstSelectedId];
+                        if (firstSelectedNode && firstSelectedNode.depth !== node.depth) {
+                            selectedNodeIds.clear();
+                        }
+                    }
+
+                    if (selectedNodeIds.has(node.id)) {
+                        selectedNodeIds.delete(node.id);
+                        box.classList.remove('selected');
+                    } else {
+                        selectedNodeIds.add(node.id);
+                        box.classList.add('selected');
+                    }
+                    lastClickedNodeId = node.id;
+                    return;
+                }
+
+                if (!selectedNodeIds.has(node.id)) {
+                    selectedNodeIds.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.classList.remove('selected');
+                    });
+                    selectedNodeIds.clear();
+                    selectedNodeIds.add(node.id);
+                    box.classList.add('selected');
+                }
+                lastClickedNodeId = node.id;
+
+                isDragging = true;
+                startY = e.clientY;
+                box.style.zIndex = 100;
+
+                initialTranslateYs = {};
+                selectedNodeIds.forEach(id => {
+                    initialTranslateYs[id] = customPositions[id] || 0;
+                });
+
+                e.stopPropagation();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dy = e.clientY - startY;
+
+                const workspace = document.getElementById('workspace');
+                const workspaceRect = workspace.getBoundingClientRect();
+
+                let mainNewTranslateY = initialTranslateYs[node.id] + dy;
+                let actualDy = mainNewTranslateY - initialTranslateYs[node.id];
+
+                if (selectedNodeIds.size <= 1) {
+                    let snapped = false;
+
+                    if (node.parents && node.parents.length > 0) {
+                        const angleSnapThresholdDeg = 20;
+                        const snapRad = angleSnapThresholdDeg * (Math.PI / 180);
+                        const baseNeutralY = baseNodeOffsets[node.id] !== undefined ? baseNodeOffsets[node.id] : 0;
+                        const targetX = box.getBoundingClientRect().left - workspaceRect.left;
+
+                        if (node.parents.length === 1) {
+                            const parentNode = node.parents[0];
+                            const parentElem = document.getElementById(parentNode.id);
+                            if (parentElem) {
+                                const parentRect = parentElem.getBoundingClientRect();
+                                const parentX = parentRect.right - workspaceRect.left;
+                                const parentY = parentRect.top - workspaceRect.top + (parentRect.height / 2);
+                                const midX = parentX + (targetX - parentX) / 2;
+
+                                const targetCenterY = baseNeutralY + mainNewTranslateY;
+                                const diffY = targetCenterY - parentY;
+                                const dx = targetX - midX;
+
+                                if (dx > 0) {
+                                    const currentAngle = Math.atan2(diffY, dx);
+                                    if (Math.abs(currentAngle) <= snapRad) {
+                                        mainNewTranslateY = parentY - baseNeutralY;
+                                        actualDy = mainNewTranslateY - initialTranslateYs[node.id];
+                                        snapped = true;
+                                    }
+                                }
+                            }
+                        } else if (node.parents.length >= 2) {
+                            const parentElems = node.parents.map(p => document.getElementById(p.id)).filter(e => e);
+                            if (parentElems.length > 0) {
+                                const firstParentRect = parentElems[0].getBoundingClientRect();
+                                const lastParentRect = parentElems[parentElems.length - 1].getBoundingClientRect();
+                                const firstY = firstParentRect.top - workspaceRect.top + (firstParentRect.height / 2);
+                                const lastY = lastParentRect.top - workspaceRect.top + (lastParentRect.height / 2);
+                                const bracketCenterY = (firstY + lastY) / 2;
+
+                                const parentX = firstParentRect.right - workspaceRect.left;
+                                const bracketX = parentX + 25;
+                                
+                                const targetCenterY = baseNeutralY + mainNewTranslateY;
+                                const diffY = targetCenterY - bracketCenterY;
+                                const dx = targetX - bracketX;
+
+                                if (dx > 0) {
+                                    const currentAngle = Math.atan2(diffY, dx);
+                                    if (Math.abs(currentAngle) <= snapRad) {
+                                        mainNewTranslateY = bracketCenterY - baseNeutralY;
+                                        actualDy = mainNewTranslateY - initialTranslateYs[node.id];
+                                        snapped = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (!snapped) {
+                        const colNodes = columnsMapGlobal[node.depth] || [];
+                        if (colNodes.length > 1) {
+                            const sortedColNodes = [...colNodes].sort((a, b) => {
+                                const posA = (baseNodeOffsets[a.id] || 0) + (customPositions[a.id] || 0);
+                                const posB = (baseNodeOffsets[b.id] || 0) + (customPositions[b.id] || 0);
+                                return posA - posB;
+                            });
+
+                            const currentIndex = sortedColNodes.findIndex(n => n.id === node.id);
+                            const boxHeight = box.getBoundingClientRect().height;
+                            const idealGap = 24;
+                            const gapThreshold = 15;
+
+                            const baseNeutralY = baseNodeOffsets[node.id] !== undefined ? baseNodeOffsets[node.id] : 0;
+                            const currentTargetCenterY = baseNeutralY + mainNewTranslateY;
+                            const currentTop = currentTargetCenterY - (boxHeight / 2);
+                            const currentBottom = currentTargetCenterY + (boxHeight / 2);
+
+                            if (currentIndex > 0) {
+                                const prevNode = sortedColNodes[currentIndex - 1];
+                                const prevElem = document.getElementById(prevNode.id);
+                                if (prevElem) {
+                                    const prevRect = prevElem.getBoundingClientRect();
+                                    const prevBottom = prevRect.bottom - workspaceRect.top;
+                                    const currentGap = currentTop - prevBottom;
+
+                                    if (Math.abs(currentGap - idealGap) <= gapThreshold) {
+                                        const targetTop = prevBottom + idealGap;
+                                        const targetCenterY = targetTop + (boxHeight / 2);
+                                        mainNewTranslateY = targetCenterY - baseNeutralY;
+                                        actualDy = mainNewTranslateY - initialTranslateYs[node.id];
+                                        snapped = true;
+                                    }
+                                }
+                            }
+
+                            if (!snapped && currentIndex < sortedColNodes.length - 1) {
+                                const nextNode = sortedColNodes[currentIndex + 1];
+                                const nextElem = document.getElementById(nextNode.id);
+                                if (nextElem) {
+                                    const nextRect = nextElem.getBoundingClientRect();
+                                    const nextTop = nextRect.top - workspaceRect.top;
+                                    const currentGap = nextTop - currentBottom;
+
+                                    if (Math.abs(currentGap - idealGap) <= gapThreshold) {
+                                        const targetBottom = nextTop - idealGap;
+                                        const targetCenterY = targetBottom - (boxHeight / 2);
+                                        mainNewTranslateY = targetCenterY - baseNeutralY;
+                                        actualDy = mainNewTranslateY - initialTranslateYs[node.id];
+                                        snapped = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (selectedNodeIds.size >= 2) {
+                    const angleSnapThresholdDeg = 20;
+                    const snapRad = angleSnapThresholdDeg * (Math.PI / 180);
+
+                    const affectedChildren = new Set();
+                    Object.values(nodesMap).forEach(childNode => {
+                        if (childNode.parents && childNode.parents.some(p => selectedNodeIds.has(p.id))) {
+                            affectedChildren.add(childNode);
+                        }
+                    });
+
+                    if (affectedChildren.size > 0) {
+                        const childNode = Array.from(affectedChildren)[0];
+                        const childElem = document.getElementById(childNode.id);
+                        if (childElem) {
+                            const targetX = childElem.getBoundingClientRect().left - workspaceRect.left;
+                            const baseNeutralY = baseNodeOffsets[childNode.id] !== undefined ? baseNodeOffsets[childNode.id] : 0;
+                            const currentChildY = baseNeutralY + (customPositions[childNode.id] || 0);
+
+                            if (childNode.parents.length === 1) {
+                                const parentNode = childNode.parents[0];
+                                const parentElem = document.getElementById(parentNode.id);
+                                if (parentElem && selectedNodeIds.has(parentNode.id)) {
+                                    const parentInitialY = initialTranslateYs[parentNode.id] || 0;
+                                    const parentBaseY = baseNodeOffsets[parentNode.id] || 0;
+                                    const candidateParentY = parentBaseY + parentInitialY + actualDy;
+                                    const midX = (parentElem.getBoundingClientRect().right - workspaceRect.left) + (targetX - (parentElem.getBoundingClientRect().right - workspaceRect.left)) / 2;
+                                    
+                                    const diffY = currentChildY - candidateParentY;
+                                    const dx = targetX - midX;
+
+                                    if (dx > 0 && Math.abs(Math.atan2(diffY, dx)) <= snapRad) {
+                                        actualDy = (currentChildY - parentBaseY) - (parentInitialY);
+                                    }
+                                }
+                            } else if (childNode.parents.length >= 2) {
+                                const firstP = childNode.parents[0];
+                                const lastP = childNode.parents[childNode.parents.length - 1];
+                                const firstElem = document.getElementById(firstP.id);
+                                const lastElem = document.getElementById(lastP.id);
+
+                                if (firstElem && lastElem && selectedNodeIds.has(firstP.id) && selectedNodeIds.has(lastP.id)) {
+                                    const firstInitialY = initialTranslateYs[firstP.id] || 0;
+                                    const firstBaseY = baseNodeOffsets[firstP.id] || 0;
+                                    const lastInitialY = initialTranslateYs[lastP.id] || 0;
+                                    const lastBaseY = baseNodeOffsets[lastP.id] || 0;
+
+                                    const candFirstY = firstBaseY + firstInitialY + actualDy;
+                                    const candLastY = lastBaseY + lastInitialY + actualDy;
+                                    const candBracketCenterY = (candFirstY + candLastY) / 2;
+
+                                    const parentX = firstElem.getBoundingClientRect().right - workspaceRect.left;
+                                    const bracketX = parentX + 25;
+                                    const diffY = currentChildY - candBracketCenterY;
+                                    const dx = targetX - bracketX;
+
+                                    if (dx > 0 && Math.abs(Math.atan2(diffY, dx)) <= snapRad) {
+                                        const targetBracketCenterY = currentChildY;
+                                        const currentCandCenterY = candBracketCenterY;
+                                        actualDy += (targetBracketCenterY - currentCandCenterY);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                selectedNodeIds.forEach(id => {
+                    const targetNewY = initialTranslateYs[id] + actualDy;
+                    customPositions[id] = targetNewY;
+                    const targetElem = document.getElementById(id);
+                    if (targetElem) {
+                        targetElem.style.transform = `translateY(${targetNewY}px)`;
+                    }
+                });
+
+                drawBracketLines(nodesMap);
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    box.style.zIndex = '';
+                }
+            });
+        }
+
+        document.getElementById('workspace').addEventListener('click', (e) => {
+            if (e.target === workspace || e.target.id === 'svg-layer' || e.target.id === 'headers-bar') {
+                selectedNodeIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.remove('selected');
+                });
+                selectedNodeIds.clear();
+                lastClickedNodeId = null;
+            }
+        });
+
+        function drawBracketLinesFromGlobal() {
+            if (window.currentNodesMap) {
+                drawBracketLines(window.currentNodesMap);
+            }
+        }
+
+        function drawBracketLines(nodesMap) {
+            window.currentNodesMap = nodesMap;
+            const svg = document.getElementById('svg-layer');
+            const workspace = document.getElementById('workspace');
+            
+            svg.setAttribute('width', workspace.scrollWidth + 'px');
+            svg.setAttribute('height', workspace.scrollHeight + 'px');
+            svg.innerHTML = '';
+
+            const workspaceRect = workspace.getBoundingClientRect();
+
+            Object.values(nodesMap).forEach(node => {
+                if (node.parents.length === 0) return;
+
+                const targetElem = document.getElementById(node.id);
+                if (!targetElem) return;
+                const targetRect = targetElem.getBoundingClientRect();
+
+                const targetX = targetRect.left - workspaceRect.left;
+                const targetY = targetRect.top - workspaceRect.top + (targetRect.height / 2);
+
+                if (node.parents.length === 1) {
+                    const parentNode = node.parents[0];
+                    const parentElem = document.getElementById(parentNode.id);
+                    if (!parentElem) return;
+                    const parentRect = parentElem.getBoundingClientRect();
+
+                    const sourceX = parentRect.right - workspaceRect.left;
+                    const sourceY = parentRect.top - workspaceRect.top + (parentRect.height / 2);
+
+                    const midX = sourceX + (targetX - sourceX) / 2;
+                    const pathData = `M ${sourceX} ${sourceY} L ${midX} ${sourceY} L ${midX} ${targetY} L ${targetX} ${targetY}`;
+
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('d', pathData);
+                    path.setAttribute('class', 'line');
+                    svg.appendChild(path);
+
+                } else if (node.parents.length >= 2) {
+                    const parentElems = node.parents.map(p => document.getElementById(p.id)).filter(e => e);
+                    if (parentElems.length === 0) return;
+
+                    const firstParentRect = parentElems[0].getBoundingClientRect();
+                    const lastParentRect = parentElems[parentElems.length - 1].getBoundingClientRect();
+
+                    const sourceX = firstParentRect.right - workspaceRect.left;
+                    const firstY = firstParentRect.top - workspaceRect.top + (firstParentRect.height / 2);
+                    const lastY = lastParentRect.top - workspaceRect.top + (lastParentRect.height / 2);
+
+                    const bracketX = sourceX + 25;
+
+                    node.parents.forEach(pNode => {
+                        const pElem = document.getElementById(pNode.id);
+                        if (!pElem) return;
+                        const pRect = pElem.getBoundingClientRect();
+                        const pX = pRect.right - workspaceRect.left;
+                        const pY = pRect.top - workspaceRect.top + (pRect.height / 2);
+
+                        const hLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        hLine.setAttribute('d', `M ${pX} ${pY} L ${bracketX} ${pY}`);
+                        hLine.setAttribute('class', 'line');
+                        svg.appendChild(hLine);
+                    });
+
+                    const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    vLine.setAttribute('d', `M ${bracketX} ${firstY} L ${bracketX} ${lastY}`);
+                    vLine.setAttribute('class', 'line');
+                    svg.appendChild(vLine);
+
+                    const centerY = (firstY + lastY) / 2;
+                    const cLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    cLine.setAttribute('d', `M ${bracketX} ${centerY} L ${targetX} ${targetY}`);
+                    cLine.setAttribute('class', 'line');
+                    svg.appendChild(cLine);
+                }
+            });
+        }
+
+        function generateChartImage() {
+            const workspace = document.getElementById('workspace');
+            const container = document.getElementById('workspace-container');
+            
+            const originalOverflow = container.style.overflow;
+            container.style.overflow = 'visible';
+            container.scrollLeft = 0;
+
+            const headersBar = document.getElementById('headers-bar');
+            headersBar.style.visibility = 'hidden';
+
+            const targetWidth = workspace.scrollWidth;
+            const targetHeight = workspace.scrollHeight;
+
+            html2canvas(workspace, { 
+                scale: 2,
+                width: targetWidth,
+                height: targetHeight,
+                windowWidth: targetWidth + 100,
+                windowHeight: targetHeight + 100
+            }).then(canvas => {
+                headersBar.style.visibility = '';
+                container.style.overflow = originalOverflow;
+
+                const outputArea = document.getElementById('image-output-area');
+                outputArea.innerHTML = '';
+                outputArea.appendChild(canvas);
+                
+                const previewContainer = document.getElementById('preview-container');
+                previewContainer.style.display = 'block';
+                previewContainer.scrollIntoView({ behavior: 'smooth' });
+
+                if (!document.getElementById('save-hint')) {
+                    const hint = document.createElement('p');
+                    hint.id = 'save-hint';
+                    hint.style.fontSize = '12px';
+                    hint.style.color = '#666';
+                    hint.innerText = '※画像を長押しまたは右クリックして保存できます。';
+                    outputArea.appendChild(hint);
+                }
+            });
+        }
+
+        window.addEventListener('load', updateChart);
+        window.addEventListener('resize', () => {
+            drawBracketLinesFromGlobal();
+        });
+    </script>
+</body>
+</html>
